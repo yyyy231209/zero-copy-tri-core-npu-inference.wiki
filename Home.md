@@ -79,7 +79,7 @@
 
 | 项目 | 关系 | 链接 |
 |---|---|---|
-| **zero-copy-vpu-gpu-rga-stitch** | 上游：全景拼接输出 2248×330 DMA-BUF | [GitHub](https://github.com/yyyy231209/zero-copy-vpu-gpu-rga-stitch) |
+| [zero-copy-vpu-gpu-rga-stitch](https://github.com/yyyy231209/zero-copy-vpu-gpu-rga-stitch) | 上游：全景拼接输出 2248×330 DMA-BUF | 同系列上游仓库 |
 | rockchip-linux/mpp | 上游依赖：VPU 硬解码 | [GitHub](https://github.com/rockchip-linux/mpp) |
 | airockchip/rknn-toolkit2 | 依赖：RKNN 模型转换/部署工具链 | [GitHub](https://github.com/airockchip/rknn-toolkit2) |
 
@@ -99,7 +99,7 @@
 
 ## 📄 License
 
-MIT License — 详见 [LICENSE](https://github.com/yyyy231209/zero-copy-tri-core-npu-inference/blob/master/LICENSE)
+MIT License — 详见仓库根目录 `LICENSE`
 
 ---
 

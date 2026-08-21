@@ -1,7 +1,7 @@
 # 7. 常见问题 / FAQ & Troubleshooting
 
 > **目标**：把嵌入式工程师会踩的坑提前列出来
-> **遇到这里没有的问题**：去 [GitHub Issues](https://github.com/yyyy231209/zero-copy-tri-core-npu-inference/issues) 提问
+> **遇到这里没有的问题**：去仓库 Issues 提问
 
 ---
 

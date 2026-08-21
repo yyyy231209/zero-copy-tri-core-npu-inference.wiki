@@ -33,9 +33,7 @@
 ## 🚀 Step 1：下载代码 / Clone Repository
 
 ```bash
-# 在 RK3588 板上执行
-cd ~
-git clone https://github.com/yyyy231209/zero-copy-tri-core-npu-inference.git
+# 在 RK3588 板上执行：从仓库主页获取代码后
 cd zero-copy-tri-core-npu-inference
 ```
 
@@ -193,7 +191,7 @@ output: 9 个张量（3 组 P3/P4/P5 head：bbox/score/ReduceSum）
 
 ## 🆘 遇到问题？
 
-先查 [7. 常见问题](FAQ-and-Troubleshooting)，没有答案去 [GitHub Issues](https://github.com/yyyy231209/zero-copy-tri-core-npu-inference/issues) 提问（附硬件环境 + 错误日志）。
+先查 [7. 常见问题](FAQ-and-Troubleshooting)，没有答案去仓库 Issues 提问（附硬件环境 + 错误日志）。
 
 ---
 
