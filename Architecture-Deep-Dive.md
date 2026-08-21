@@ -1,11 +1,8 @@
-# 5. 架构详解 / Architecture Deep-Dive
+# PackedStrips、三核调度与 DMA-BUF 生命周期
 
-> **目标**：理解 PackedStrips 打包、三核并行、槽状态机、DMA-BUF 生命周期
-> **适合**：想改代码、想集成、想面试讲清楚原理的工程师
+这页从一帧 2248×330 全景图开始，沿着提交、RGA 打包、RKNN 推理、后处理和有序输出逐段解释。重点是几何坐标、槽状态与 fd 所有权，而不是泛泛介绍“零拷贝”。
 
----
-
-## 🔗 全链路数据流 / End-to-End Data Flow
+## 一帧数据怎样穿过线程池
 
 ```text
 上游全景模块
@@ -40,11 +37,11 @@ RGA: 绘制检测框 → 2248×1024 BGR 画布（READY）
 Writer: 按 frame_id 重排 → 编码器 / 显示
 ```
 
-**全链路零拷贝**：上游 fd → RGA（GPU 侧）→ RKNN DMA 绑定 → 输出画布，图像像素**没有一次 CPU memcpy**。
+在该模块的图像路径中，上游 fd 先交给 RGA，再绑定为 RKNN DMA 输入，最后写入输出画布；原始像素不经 CPU `memcpy`。CPU 仍负责 YOLOv8 解码、坐标映射和 NMS。
 
 ---
 
-## 🎯 PackedStrips 打包原理 / PackedStrips Packing
+## PackedStrips 为什么只需一次推理
 
 ### 为什么需要打包？/ Why Pack?
 
@@ -69,7 +66,7 @@ Writer: 按 frame_id 重排 → 编码器 / 显示
   3 次推理/帧                            1 次推理/帧
 ```
 
-### 几何契约 / Geometry Contract
+### 几何契约
 
 | 项 | 值 |
 |---|---|
@@ -90,9 +87,9 @@ Writer: 按 frame_id 重排 → 编码器 / 显示
 
 ---
 
-## 🧵 三核并行模型 / Tri-Core Parallelism
+## Worker 怎样分配到三个 NPU 核
 
-### Worker 与核心绑定 / Worker-Core Binding
+### Worker 与核心绑定
 
 ```cpp
 // npu_pool.cpp 中核心映射逻辑
@@ -108,7 +105,7 @@ const NpuCore core = index % 3U == 0U ? NpuCore::kCore0
 
 **为什么 6 Worker 反而更好？** 推理包含等待（内存/调度），2 个 Worker 共享 1 核可**重叠等待期**，提高核心利用率。部署时需监控内存（6 个 RKNN context 常驻）。
 
-### 线程模型 / Thread Model
+### 线程之间怎样交接槽位
 
 ```text
 Reader / 上游 Producer
@@ -127,9 +124,9 @@ Reader / 上游 Producer
 
 ---
 
-## 🗂️ 槽状态机 / Slot State Machine
+## FrameSlot 何时可以复用
 
-### FrameSlot 生命周期 / FrameSlot Lifecycle
+### FrameSlot 的状态转换
 
 ```text
 FREE → FILLING → QUEUED → PROCESSING → READY → WRITING → FREE
@@ -162,9 +159,9 @@ FREE → FILLING → QUEUED → PROCESSING → READY → WRITING → FREE
 
 ---
 
-## 📦 零拷贝推理 / Zero-Copy Inference
+## RKNN 怎样直接读取 DMA-BUF
 
-### rknn_set_io_mem DMA 绑定 / DMA-Bound I/O
+### 用 rknn_set_io_mem 绑定 DMA 内存
 
 ```cpp
 // 伪代码：把 DMA-BUF 直接绑定为 RKNN 输入（非 pass-through）
@@ -181,7 +178,7 @@ rknn_set_io_mem(context, input_mem, &input_attr);
 本项目 DMA 绑定：   NPU 直接 DMA 读 DMA-BUF（0 拷贝）
 ```
 
-### 一致性验证 / Equivalence Verification
+### 怎样验证 DMA 绑定没有改变输出
 
 ```cpp
 // single_tile_test：DMA 绑定路径 vs 传统基线路径
@@ -189,11 +186,11 @@ rknn_set_io_mem(context, input_mem, &input_attr);
 raw_max_qdiff = 0   // ← 零拷贝路径与传统路径完全一致
 ```
 
-**意义**：零拷贝不是"近似"，而是**逐位一致**——可以放心在生产中使用。
+这项结果说明，在本次模型、Runtime 与输入下，DMA 绑定路径没有引入量化输出差异。升级 Runtime 或替换模型后仍需重新运行同一测试。
 
 ---
 
-## 🔄 DMA-BUF 生命周期 / DMA-BUF Lifecycle
+## 上游 fd 在什么时候归还
 
 ```text
 上游 acquire() 全景槽
@@ -212,7 +209,7 @@ raw_max_qdiff = 0   // ← 零拷贝路径与传统路径完全一致
 
 ---
 
-## 🧩 模型无关设计 / Model-Agnostic Design
+## 换模型时哪些层需要改
 
 ```text
 IDetector（接口）
@@ -231,7 +228,7 @@ IDetector（接口）
 
 ---
 
-## 🏷️ 常量参考 / Constants Reference
+## 修改几何前要核对的常量
 
 ```cpp
 // 几何

@@ -1,11 +1,8 @@
-# 8. API 参考 / API Reference
+# NpuPool API 参考
 
-> **目标**：`NpuPool` 完整接口参考，集成到自己的项目时用
-> **源码**：`include/npu_pool.h`、`include/detector_types.h`、`include/pipeline_config.h`
+接口以 `include/npu_pool.h`、`include/detector_types.h` 和 `include/pipeline_config.h` 为准。集成时先看 `NpuPool` 的生命周期与帧所有权，再查结构字段；不要只照抄调用顺序而忽略失败分支。
 
----
-
-## 📦 核心类 / Core Classes
+## 入口类型
 
 ```cpp
 #include "npu_pool.h"
@@ -21,9 +18,9 @@
 
 ---
 
-## 🏗️ NpuPool
+## NpuPool 的启动与关闭
 
-### 生命周期 / Lifecycle
+### 生命周期
 
 ```cpp
 class NpuPool {
@@ -54,9 +51,9 @@ pool.shutdown();      // 等 Worker 结束 + 清理
 
 ---
 
-## 📥 帧提交 / Frame Submission
+## 提交自有缓冲与外部 DMA-BUF
 
-### 自有缓冲提交（测试/独立运行用） / Submit (own buffers)
+### 自有缓冲提交：测试与独立运行
 
 ```cpp
 // ① 取一个空闲槽
@@ -73,7 +70,7 @@ if (ret != 0) {
 }
 ```
 
-### 外部 DMA-BUF 提交（生产：接全景上游） / Submit External
+### 外部 DMA-BUF 提交：接入全景上游
 
 ```cpp
 npu_detect::DmaImageView panorama{
@@ -105,7 +102,7 @@ if (ret != 0) {
 3. callback 在 Worker 线程执行，必须 `noexcept` + 快速
 4. 提交错误不触发 callback
 
-### 主动丢帧 / Cancel
+### acquire 后主动取消
 
 ```cpp
 // acquire 之后、submit 之前主动丢帧
@@ -114,9 +111,9 @@ int ret = pool.cancel(slot);   // 仅 kFilling 状态可取消
 
 ---
 
-## 📤 输出获取 / Output Retrieval
+## 获取、重排并归还输出
 
-### 乱序就绪队列 / Out-of-Order Ready
+### 乱序就绪队列
 
 ```cpp
 // Worker 完成顺序不可预测，take_ready 可能乱序
@@ -127,7 +124,7 @@ if (pool.take_ready(ready)) {
 }
 ```
 
-**⚠️ 必须按 `frame_id` 重排**：
+`take_ready()` 返回的是完成顺序，调用方必须按 `frame_id` 重排：
 
 ```cpp
 // 固定窗口重排（6 槽）
@@ -146,7 +143,7 @@ while (pool.take_ready(slot)) {
 }
 ```
 
-### CPU 访问画布（可选） / CPU Access to Canvas
+### 需要 CPU 访问画布时
 
 ```cpp
 // 若必须用 CPU 读画布（否则直接传 fd 给 RGA/MPP/显示）
@@ -155,7 +152,7 @@ pool.sync_canvas_for_cpu(slot);      // DMA → CPU 可见
 pool.release_canvas_from_cpu(slot);  // CPU → DMA
 ```
 
-### 归还槽位 / Release
+### 归还槽位
 
 ```cpp
 int ret = pool.release(slot);   // 归还到 free 池（WRITING 或 ERROR 状态）
@@ -163,7 +160,7 @@ int ret = pool.release(slot);   // 归还到 free 池（WRITING 或 ERROR 状态
 
 ---
 
-## 📄 FrameSlot / 帧槽
+## FrameSlot 字段
 
 ```cpp
 struct FrameSlot {
@@ -182,7 +179,7 @@ struct FrameSlot {
 
 ---
 
-## 📐 DmaImageView / DMA 图像视图
+## DmaImageView 字段
 
 ```cpp
 struct DmaImageView {
@@ -199,7 +196,7 @@ struct DmaImageView {
 
 ---
 
-## ⚙️ PipelineConfig / 配置
+## PipelineConfig 校验项
 
 ```cpp
 struct PipelineConfig {
@@ -222,7 +219,7 @@ struct PipelineConfig {
 
 ---
 
-## 🧪 测试程序 / Test Programs
+## 随仓库提供的测试程序
 
 | 程序 | 作用 | 参数 |
 |---|---|---|

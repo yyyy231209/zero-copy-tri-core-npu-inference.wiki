@@ -1,11 +1,8 @@
-# 6. 性能调优 / Performance Tuning
+# 性能数据与调参边界
 
-> **目标**：理解 30.82 FPS 怎么来的、瓶颈在哪、怎么再压榨
-> **数据来源**：RK3588 板实测（300 帧 FFV1 无损回归）
+本页数据来自 RK3588 板上的 300 帧 FFV1 回归，只用于解释这组模型、Runtime 与输入配置下的瓶颈。30.82 FPS 不是对其他板卡、模型或散热条件的承诺。
 
----
-
-## 📊 实测基准 / Measured Baseline
+## 这组测试测到了什么
 
 | 指标 | Legacy（每帧 3 次推理） | **Packed（每帧 1 次推理）** |
 |---|---|---|
@@ -14,7 +11,7 @@
 | 平均 Worker 每帧 | — | 95.681 ms |
 | 提升 | — | **~2.9×** |
 
-### 单帧耗时分解 / Per-Frame Latency
+### 单帧耗时是怎样构成的
 
 ```text
 Packed 模式单帧（6 Worker 共享 3 核时）：
@@ -29,7 +26,7 @@ Packed 模式单帧（6 Worker 共享 3 核时）：
 
 ---
 
-## 🔍 瓶颈分析 / Bottleneck Analysis
+## 时间主要花在哪里
 
 ### 为什么 Packed 比 Legacy 快 2.9 倍？
 
@@ -48,13 +45,13 @@ Packed 模式单帧（6 Worker 共享 3 核时）：
 
 ### 当前瓶颈在哪？
 
-**RKNN 推理本身**（~90ms/帧）是绝对瓶颈。三核并行已把吞吐推到接近理论极限（30.82 vs 理论 33）。
+在这次回归中，RKNN 推理约为 90 ms/帧，占比最高；三核并行后的 30.82 FPS 接近按该耗时估算的 33 FPS 上限。换模型或 Runtime 后，这个判断需要重新测量。
 
 ---
 
-## 🛠️ 调优手段 / Tuning Knobs
+## 可以实际调整的参数
 
-### 1. Worker 数量 / Worker Count
+### Worker 数量
 
 ```bash
 # 三 Worker 约束部署（每核 1 个）
@@ -73,7 +70,7 @@ Packed 模式单帧（6 Worker 共享 3 核时）：
 | 3 | 内存少（3 个 context），核心利用率可能略低 |
 | **6（默认）** | 重叠等待期，吞吐更高；内存 ~2× |
 
-### 2. 模型量化 / Model Quantization
+### 模型量化
 
 | 模型 | 精度 | 推理时间 |
 |---|---|---|
@@ -83,13 +80,13 @@ Packed 模式单帧（6 Worker 共享 3 核时）：
 
 > 仓库 `tests/artifacts/scheme_*` 记录了多种方案对比（mix20/mix50 × INT8/FP16/SRAM），部署时参考。
 
-### 3. 后处理优化 / Post-Processing
+### 后处理参数
 
 - 当前 CPU 只做解码 + NMS（推理不在 CPU）
 - 若 CPU 成为瓶颈：检查 `DetectionBatch` 容量、NMS 复杂度
 - 阈值调高可减少候选框 → NMS 更快
 
-### 4. CPU 亲和性 / CPU Affinity
+### CPU 亲和性
 
 RK3588 是 4×A76 + 4×A55：
 
@@ -102,9 +99,9 @@ Worker 线程主要等 NPU，绑核收益有限；后处理和 RGA 打包绑大�
 
 ---
 
-## 📈 监控方法 / Monitoring
+## 复测时记录哪些指标
 
-### NPU 状态 / NPU Status
+### NPU 负载与频率
 
 ```bash
 # NPU 使用率（RK3588）
@@ -139,7 +136,7 @@ cat tests/artifacts/video/formal_300.txt
 
 ---
 
-## ⚖️ 性能 vs 资源 / Performance vs Resources
+## 吞吐与常驻资源的取舍
 
 | 配置 | 吞吐 | 内存 | 场景 |
 |---|---|---|---|
@@ -149,12 +146,12 @@ cat tests/artifacts/video/formal_300.txt
 
 ---
 
-## 🎯 调优目标参考 / Tuning Targets
+## 用测试目标约束改动
 
 | 目标 | 手段 | 预期 |
 |---|---|---|
-| 吞吐 ≥ 30 FPS | 默认配置 | ✅ 已达成（30.82） |
-| 吞吐 ≥ 33 FPS（理论极限） | 缩减 guard band / 优化 RGA 打包 | 极限优化 |
+| 在本次回归中达到 30 FPS | 保持本次默认配置并复跑同一输入 | 本次记录为 30.82 FPS |
+| 接近按本次耗时估算的 33 FPS 上限 | 先复测 RGA、同步与推理耗时，再评估打包开销 | 结果取决于模型、频率与 Runtime |
 | 更低内存 | 3 Worker | ~30 FPS |
 | 更高精度 | FP16 模型 | 吞吐下降，精度提升 |
 | 实时性（延迟） | 减少 Worker 队列深度 | 吞吐略降，延迟降低 |

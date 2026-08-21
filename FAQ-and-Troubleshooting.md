@@ -1,11 +1,8 @@
-# 7. 常见问题 / FAQ & Troubleshooting
+# 故障排查
 
-> **目标**：把嵌入式工程师会踩的坑提前列出来
-> **遇到这里没有的问题**：去仓库 Issues 提问
+先按阶段定位：CMake 阶段查库和头文件，模型初始化阶段查张量与 Runtime，运行阶段再查 DMA 同步、槽归还和 NPU 负载。未覆盖的问题可连同硬件信息、版本与完整日志提交到 Issues。
 
----
-
-## 🧱 编译相关 / Build Issues
+## 编译时找不到库或头文件
 
 ### Q: CMake 报 `RKNNRT_LIB not found`
 
@@ -52,7 +49,7 @@ sudo apt-get install librga-dev
 
 ---
 
-## 🧠 模型相关 / Model Issues
+## 模型能加载但结果不对
 
 ### Q: 换模型后 `model_probe` 输出与预期不符
 
@@ -81,7 +78,7 @@ sudo apt-get install librga-dev
 
 ---
 
-## ▶️ 运行相关 / Runtime Issues
+## 运行时崩溃、变慢或没有输出
 
 ### Q: 启动即崩溃（segfault）
 
@@ -137,7 +134,7 @@ cat /sys/class/devfreq/fdab0000.npu/cur_freq
 
 ---
 
-## 🔗 上游接入相关 / Upstream Integration
+## 接入全景上游时的所有权问题
 
 ### Q: 上游是单缓冲输出，能接入吗？
 
@@ -159,7 +156,7 @@ cat /sys/class/devfreq/fdab0000.npu/cur_freq
 
 ---
 
-## 🧪 测试相关 / Testing Issues
+## 为什么 ctest 只运行三个测试
 
 ### Q: `ctest` 只跑 3 个测试？
 
@@ -180,7 +177,7 @@ cat /sys/class/devfreq/fdab0000.npu/cur_freq
 
 ---
 
-## 📞 提问模板 / Issue Template
+## 提交问题时附上这些信息
 
 ```markdown
 ## 硬件环境
